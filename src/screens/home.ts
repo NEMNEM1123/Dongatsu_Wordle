@@ -1,5 +1,5 @@
 import type { EndlessResponse, PuzzleResponse } from "../../shared/api.ts";
-import { getMaxAttempts, MODE_NAMES, PUZZLE_LENGTH, PUZZLE_MODES, type PuzzleMode } from "../../shared/constants.ts";
+import { MODE_NAMES, PUZZLE_LENGTH, PUZZLE_MODES, type PuzzleMode } from "../../shared/constants.ts";
 import { api, RequestError } from "../api.ts";
 import type { Screen } from "../app.ts";
 import { h } from "../dom.ts";
@@ -44,7 +44,7 @@ export async function homeScreen(screen: Screen) {
       return h(
         "a",
         { class: "card mode", href: `#/${mode}` },
-        heading(String(length), MODE_NAMES[mode], `${length}칸 · ${mode === "daily" ? 1 : getMaxAttempts(length)}번의 기회`),
+        heading(String(length), MODE_NAMES[mode], `${length}칸 · 1번의 기회`),
         h("span", { class: action === "결과 보기" ? "state done" : "state" }, text),
         action && h("span", { class: action === "결과 보기" ? "btn" : "btn primary" }, action),
       );
