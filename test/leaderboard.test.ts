@@ -6,11 +6,11 @@ beforeEach(reset);
 const userId = async (nickname: string) =>
   (await DB.prepare("SELECT id FROM users WHERE nickname = ?").bind(nickname).first<{ id: number }>())!.id;
 
-async function addGame(nickname: string, mode: string, status: string, attempts = 1, elapsed = 1000) {
+async function addGame(nickname: string, mode: string, status: string, attempts = 1, elapsed = 1000, length = 5) {
   await DB.prepare(
     `INSERT INTO games (user_id, mode, puzzle_date, answer_word, answer_jamo, length, status, attempts, started_at, finished_at)
-     VALUES (?, ?, ?, '사과', 'ㅅㅏㄱㅗㅏ', 5, ?, ?, ?, ?)`,
-  ).bind(await userId(nickname), mode, mode === "endless" ? null : TODAY, status, attempts, NOON,
+     VALUES (?, ?, ?, '사과', 'ㅅㅏㄱㅗㅏ', ?, ?, ?, ?, ?)`,
+  ).bind(await userId(nickname), mode, mode === "endless" ? null : TODAY, length, status, attempts, NOON,
     status === "playing" ? null : NOON + elapsed).run();
 }
 
@@ -67,6 +67,21 @@ describe("매일의 단어 순위", () => {
 
     const byRate = await board(me, "mode=endless&sort=rate");
     expect(names(byRate.rows)).toEqual(["1:나나", "2:가가"]);
+  });
+
+  it("칸 수마다 따로 센다", async () => {
+    const me = await newUser("가가");
+    await newUser("나나");
+    await addGame("가가", "endless", "won", 1, 1000, 5);
+    for (let i = 0; i < 2; i++) await addGame("나나", "endless", "won", 1, 1000, 8);
+    await addGame("가가", "endless", "lost", 8, 1000, 8);
+
+    expect(names((await board(me, "mode=endless&length=5")).rows)).toEqual(["1:가가"]);
+    const eight = await board(me, "mode=endless&length=8");
+    expect(names(eight.rows)).toEqual(["1:나나", "2:가가"]);
+    expect(eight.mine).toMatchObject({ wins: 0, played: 1 });
+    expect((await board(me, "mode=endless&length=6")).rows).toEqual([]);
+    expect((await me.get("/leaderboard?mode=endless&length=9")).status).toBe(400);
   });
 
   it("잘못된 조합은 거절한다", async () => {

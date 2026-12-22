@@ -1,5 +1,5 @@
 import type { LeaderboardResponse, LeaderboardRow, LeaderboardSort } from "../../shared/api.ts";
-import { MIN_GAMES_FOR_RATE, type Mode, MODE_NAMES } from "../../shared/constants.ts";
+import { LENGTHS, MIN_GAMES_FOR_RATE, type Mode, MODE_NAMES } from "../../shared/constants.ts";
 import { api } from "../api.ts";
 import { type Screen, showError } from "../app.ts";
 import { button, formatDuration, h, percent } from "../dom.ts";
@@ -39,6 +39,9 @@ export function rankScreen(screen: Screen, initial: Mode) {
   let mode = initial;
   let sort = SORTS[mode][0]![0];
   let request = 0;
+  const saved = Number(localStorage.getItem("endlessLength"));
+  let length: number = (LENGTHS as readonly number[]).includes(saved) ? saved : LENGTHS[0];
+  const lengths = h("div", { class: "chips", role: "group", "aria-label": "칸 수" });
   const tabs = h("div", { class: "chips", role: "group", "aria-label": "모드" });
   const sorts = h("div", { class: "chips", role: "group", "aria-label": "정렬" });
   const body = h("div", { class: "board-list" });
@@ -58,21 +61,29 @@ export function rankScreen(screen: Screen, initial: Mode) {
       }, { class: "chip", "aria-pressed": String(value === sort) }),
     ));
 
+    lengths.hidden = mode !== "endless";
+    lengths.replaceChildren(...LENGTHS.map((value) =>
+      button(`${value}칸`, () => {
+        length = value;
+        void load();
+      }, { class: "chip", "aria-pressed": String(value === length) }),
+    ));
+
     const id = ++request;
     try {
-      const data = await api<LeaderboardResponse>(`/leaderboard?mode=${mode}&sort=${sort}`);
+      const data = await api<LeaderboardResponse>(`/leaderboard?mode=${mode}&sort=${sort}${mode === "endless" ? `&length=${length}` : ""}`);
       if (!screen.alive() || id !== request) return;
       const outside = data.mine && !data.rows.some((row) => row.me) ? data.mine : null;
       body.replaceChildren(
         data.rows.length ? table(mode, data.rows) : h("p", {}, "아직 기록이 없어요"),
         ...(outside ? [h("h2", {}, "내 순위"), table(mode, [outside])] : []),
-        ...(sort === "rate" ? [h("p", { class: "notice" }, `${MIN_GAMES_FOR_RATE}판 이상 끝낸 사람만 올라가요`)] : []),
+        ...(sort === "rate" ? [h("p", { class: "notice" }, `${length}칸을 ${MIN_GAMES_FOR_RATE}판 이상 끝낸 사람만 올라가요`)] : []),
       );
     } catch (error) {
       showError(error);
     }
   }
 
-  screen.main.append(h("h1", {}, "순위"), tabs, sorts, body);
+  screen.main.append(h("h1", {}, "순위"), tabs, lengths, sorts, body);
   void load();
 }

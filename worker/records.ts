@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { LeaderboardResponse, LeaderboardRow, LeaderboardSort, MeResponse, ModeStats } from "../shared/api.ts";
-import { LEADERBOARD_SIZE, MIN_GAMES_FOR_RATE, type Mode } from "../shared/constants.ts";
+import { LEADERBOARD_SIZE, LENGTHS, MIN_GAMES_FOR_RATE, type Mode } from "../shared/constants.ts";
 import { kstDate } from "../shared/date.ts";
 import { requireUser } from "./auth.ts";
 import type { AppEnv } from "./context.ts";
@@ -63,7 +63,7 @@ function puzzleBoard(db: D1Database, mode: string, sort: keyof typeof PUZZLE_ORD
   );
 }
 
-function endlessBoard(db: D1Database, sort: keyof typeof ENDLESS_ORDER, userId: number) {
+function endlessBoard(db: D1Database, sort: keyof typeof ENDLESS_ORDER, length: number, userId: number) {
   const order = ENDLESS_ORDER[sort];
   const minimum = sort === "rate" ? MIN_GAMES_FOR_RATE : 1;
   return ranked(
@@ -72,9 +72,9 @@ function endlessBoard(db: D1Database, sort: keyof typeof ENDLESS_ORDER, userId: 
      FROM (SELECT g.user_id AS userId, u.nickname, COUNT(*) AS played,
                   SUM(g.status = 'won') AS wins, SUM(g.status = 'won') * 1.0 / COUNT(*) AS rate
            FROM games g JOIN users u ON u.id = g.user_id
-           WHERE g.mode = 'endless' AND g.status != 'playing'
+           WHERE g.mode = 'endless' AND g.status != 'playing' AND g.length = ?
            GROUP BY g.user_id HAVING COUNT(*) >= ?)`,
-    [minimum],
+    [length, minimum],
     userId,
   );
 }
@@ -89,11 +89,15 @@ export const records = new Hono<AppEnv>()
     const db = c.env.DB;
     const userId = c.var.user.id;
 
+    // 매일의 단어는 칸 수마다 따로 겨룬다.
+    const length = Number(c.req.query("length") ?? LENGTHS[0]);
+    if (mode === "endless" && !(LENGTHS as readonly number[]).includes(length)) throw new ApiError("INVALID_REQUEST");
+
     let board: { rows: LeaderboardRow[]; mine: LeaderboardRow | null };
     if ((mode === "daily" || mode === "challenge") && (sort === "attempts" || sort === "time")) {
       board = await puzzleBoard(db, mode, sort, kstDate(c.var.now), userId);
     } else if (mode === "endless" && (sort === "wins" || sort === "rate")) {
-      board = await endlessBoard(db, sort, userId);
+      board = await endlessBoard(db, sort, length, userId);
     } else {
       throw new ApiError("INVALID_REQUEST");
     }

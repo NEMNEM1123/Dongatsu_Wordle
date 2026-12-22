@@ -39,6 +39,7 @@ async function share(play: Play) {
 function showResult(screen: Screen, play: Play) {
   const { game, puzzle, mode } = play;
   const countdown = h("p", { class: "countdown" });
+  if (mode === "endless") localStorage.setItem("endlessLength", String(game.length));
   const nextWord = async () => {
     try {
       await api("/endless/start", { length: game.length });
