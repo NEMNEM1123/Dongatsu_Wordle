@@ -16,6 +16,18 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
 export const button = (label: string, onclick: () => void, props: Props = {}) =>
   h("button", { type: "button", onclick, ...props }, label);
 
+/** 24×24 선 아이콘. 그림은 화면 낭독기에서 숨긴다. */
+export function icon(path: string) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  shape.setAttribute("d", path);
+  svg.append(shape);
+  return svg;
+}
+
 export function toast(message: string) {
   document.querySelector(".toast")?.remove();
   const element = h("div", { class: "toast", role: "status" }, message);

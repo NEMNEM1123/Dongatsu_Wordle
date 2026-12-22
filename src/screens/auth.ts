@@ -1,3 +1,4 @@
+import { GAME_TITLE } from "../../shared/constants.ts";
 import { api } from "../api.ts";
 import { go, type Screen, showError } from "../app.ts";
 import { h } from "../dom.ts";
@@ -43,5 +44,11 @@ export function authScreen({ main }: Screen) {
     submit,
     toggle,
   );
-  main.append(h("img", { src: "/favicon.svg", alt: "", class: "logo" }), form);
+  main.append(
+    h("div", { class: "hero large" },
+      h("img", { src: "/favicon.svg", alt: "" }),
+      h("h1", {}, GAME_TITLE),
+      h("p", {}, "자모를 맞혀 오늘의 단어를 찾아보세요")),
+    form,
+  );
 }

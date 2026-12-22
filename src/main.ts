@@ -33,7 +33,7 @@ async function render() {
 
   const [name = "", argument = ""] = location.hash.replace(/^#\/?/, "").split("/");
   const main = h("main", {});
-  app.replaceChildren(header(name !== "login"), main);
+  app.replaceChildren(header(name !== "login", !(name in routes) || name === ""), main);
   const screen: Screen = {
     main,
     alive: () => id === generation,

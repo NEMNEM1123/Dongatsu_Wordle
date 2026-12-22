@@ -145,7 +145,7 @@ function playScreen(screen: Screen, play: Play) {
 
   for (const keys of KEY_ROWS) {
     keyboard.append(h("div", { class: "key-row" }, ...keys.map((key) => {
-      if (key === "입력") return button(key, () => void submit(), { class: "key wide" });
+      if (key === "입력") return button(key, () => void submit(), { class: "key wide enter" });
       if (key === "지움") return button(key, erase, { class: "key wide" });
       return button(key, () => type(key), { class: "key", "data-jamo": key });
     })));
