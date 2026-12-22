@@ -1,7 +1,14 @@
 import { Hono } from "hono";
-import type { LeaderboardResponse, LeaderboardRow, LeaderboardSort, MeResponse, ModeStats } from "../shared/api.ts";
+import type {
+  LeaderboardPeriod,
+  LeaderboardResponse,
+  LeaderboardRow,
+  LeaderboardSort,
+  MeResponse,
+  ModeStats,
+} from "../shared/api.ts";
 import { LEADERBOARD_SIZE, LENGTHS, MIN_GAMES_FOR_RATE, type Mode } from "../shared/constants.ts";
-import { kstDate } from "../shared/date.ts";
+import { kstDate, kstMidnight } from "../shared/date.ts";
 import { requireUser } from "./auth.ts";
 import type { AppEnv } from "./context.ts";
 import { ApiError } from "./errors.ts";
@@ -29,7 +36,13 @@ async function myStats(db: D1Database, userId: number): Promise<MeResponse["stat
 
 // 정렬 기준은 아래 고정 문자열에서만 고른다.
 const PUZZLE_ORDER = { attempts: "attempts, elapsedMs", time: "elapsedMs, attempts" } as const;
-const ENDLESS_ORDER = { wins: "wins DESC, rate DESC", rate: "rate DESC, wins DESC" } as const;
+const ENDLESS_ORDER = {
+  wins: "wins DESC, rate DESC",
+  rate: "rate DESC, wins DESC",
+  played: "played DESC, wins DESC",
+  time: "elapsedMs, attempts",
+  attempts: "attempts, elapsedMs",
+} as const;
 
 type RankedRow = Omit<LeaderboardRow, "me"> & { userId: number };
 
@@ -63,18 +76,31 @@ function puzzleBoard(db: D1Database, mode: string, sort: keyof typeof PUZZLE_ORD
   );
 }
 
-function endlessBoard(db: D1Database, sort: keyof typeof ENDLESS_ORDER, length: number, userId: number) {
+function endlessBoard(
+  db: D1Database,
+  sort: keyof typeof ENDLESS_ORDER,
+  length: number,
+  period: LeaderboardPeriod,
+  now: number,
+  userId: number,
+) {
   const order = ENDLESS_ORDER[sort];
-  const minimum = sort === "rate" ? MIN_GAMES_FOR_RATE : 1;
+  const minGames = sort === "rate" ? MIN_GAMES_FOR_RATE : 1;
+  // 최단 시간과 최소 시도는 맞힌 판이 있어야 겨룰 수 있다.
+  const minWins = sort === "time" || sort === "attempts" ? 1 : 0;
+  // 끝낸 시각이 이 값 이상인 판만 센다.
+  const since = period === "today" ? kstMidnight(now) : 0;
   return ranked(
     db,
     `SELECT *, RANK() OVER (ORDER BY ${order}) AS rank, ROW_NUMBER() OVER (ORDER BY ${order}, userId) AS position
      FROM (SELECT g.user_id AS userId, u.nickname, COUNT(*) AS played,
-                  SUM(g.status = 'won') AS wins, SUM(g.status = 'won') * 1.0 / COUNT(*) AS rate
+                  SUM(g.status = 'won') AS wins, SUM(g.status = 'won') * 1.0 / COUNT(*) AS rate,
+                  MIN(CASE WHEN g.status = 'won' THEN g.attempts END) AS attempts,
+                  MIN(CASE WHEN g.status = 'won' THEN g.finished_at - g.started_at END) AS elapsedMs
            FROM games g JOIN users u ON u.id = g.user_id
-           WHERE g.mode = 'endless' AND g.status != 'playing' AND g.length = ?
-           GROUP BY g.user_id HAVING COUNT(*) >= ?)`,
-    [length, minimum],
+           WHERE g.mode = 'endless' AND g.status != 'playing' AND g.length = ? AND g.finished_at >= ?
+           GROUP BY g.user_id HAVING COUNT(*) >= ? AND SUM(g.status = 'won') >= ?)`,
+    [length, since, minGames, minWins],
     userId,
   );
 }
@@ -93,11 +119,14 @@ export const records = new Hono<AppEnv>()
     const length = Number(c.req.query("length") ?? LENGTHS[0]);
     if (mode === "endless" && !(LENGTHS as readonly number[]).includes(length)) throw new ApiError("INVALID_REQUEST");
 
+    const period = c.req.query("period") ?? "all";
+    if (mode === "endless" && period !== "all" && period !== "today") throw new ApiError("INVALID_REQUEST");
+
     let board: { rows: LeaderboardRow[]; mine: LeaderboardRow | null };
     if ((mode === "daily" || mode === "challenge") && (sort === "attempts" || sort === "time")) {
       board = await puzzleBoard(db, mode, sort, kstDate(c.var.now), userId);
-    } else if (mode === "endless" && (sort === "wins" || sort === "rate")) {
-      board = await endlessBoard(db, sort, length, userId);
+    } else if (mode === "endless" && Object.hasOwn(ENDLESS_ORDER, sort)) {
+      board = await endlessBoard(db, sort as keyof typeof ENDLESS_ORDER, length, period as LeaderboardPeriod, c.var.now, userId);
     } else {
       throw new ApiError("INVALID_REQUEST");
     }

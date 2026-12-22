@@ -84,9 +84,40 @@ describe("매일의 단어 순위", () => {
     expect((await me.get("/leaderboard?mode=endless&length=9")).status).toBe(400);
   });
 
+  it("최단 시간, 최소 시도, 도전 횟수 순", async () => {
+    const me = await newUser("가가");
+    for (const name of ["나나", "다다"]) await newUser(name);
+    await addGame("가가", "endless", "won", 4, 3000);
+    await addGame("가가", "endless", "won", 2, 8000);
+    await addGame("나나", "endless", "won", 3, 2000);
+    await addGame("나나", "endless", "lost", 1, 10);
+    for (let i = 0; i < 3; i++) await addGame("다다", "endless", "lost", 5, 10);
+
+    const byTime = await board(me, "mode=endless&sort=time");
+    expect(names(byTime.rows)).toEqual(["1:나나", "2:가가"]);
+    expect(byTime.mine).toMatchObject({ elapsedMs: 3000, attempts: 2, wins: 2, played: 2 });
+    expect(names((await board(me, "mode=endless&sort=attempts")).rows)).toEqual(["1:가가", "2:나나"]);
+
+    const byPlayed = await board(me, "mode=endless&sort=played");
+    expect(names(byPlayed.rows)).toEqual(["1:다다", "2:가가", "3:나나"]);
+    expect(byPlayed.rows[0]).toMatchObject({ elapsedMs: null, attempts: null });
+  });
+
+  it("오늘 탭은 한국 시간 0시 이후에 끝낸 판만 센다", async () => {
+    const me = await newUser("가가");
+    await newUser("나나");
+    const midnight = Date.parse("2026-12-22T00:00:00+09:00");
+    // addGame은 NOON에 시작하므로 걸린 시간으로 끝낸 시각을 맞춘다.
+    await addGame("가가", "endless", "won", 1, midnight - NOON);
+    await addGame("나나", "endless", "won", 1, midnight - 1 - NOON);
+
+    expect(names((await board(me, "mode=endless&period=today")).rows)).toEqual(["1:가가"]);
+    expect((await board(me, "mode=endless&period=all")).rows).toHaveLength(2);
+  });
+
   it("잘못된 조합은 거절한다", async () => {
     const me = await newUser("가가");
-    for (const query of ["mode=daily&sort=wins", "mode=endless&sort=time", "mode=x"]) {
+    for (const query of ["mode=daily&sort=wins", "mode=endless&sort=x", "mode=endless&period=week", "mode=x"]) {
       expect((await me.get(`/leaderboard?${query}`)).status).toBe(400);
     }
   });

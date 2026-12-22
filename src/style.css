@@ -156,7 +156,16 @@ main > .board-area { flex: 1; min-height: 0; container-type: size; display: flex
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th, td { padding: 8px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-size: 0.8rem; }
+.sort { display: inline-flex; align-items: center; gap: 3px; background: none; border: 0; border-radius: 8px; padding: 2px 4px; font-weight: inherit; color: inherit; white-space: nowrap; }
+.sort:hover { background: var(--key); }
+th[aria-sort] .sort { color: var(--accent); }
 tr.me { background: var(--key); font-weight: 800; }
+/* 열이 많은 매일의 단어 표는 좁은 화면에도 들어가게 줄인다. */
+table.wide { font-size: 0.8rem; }
+.wide th, .wide td { padding: 8px 2px; }
+.wide th { font-size: 0.7rem; vertical-align: bottom; }
+.wide .sort { flex-direction: column; gap: 0; padding: 2px 0; white-space: normal; word-break: keep-all; }
+.wide td:nth-child(2) { overflow-wrap: anywhere; }
 
 .example { --n: 5; }
 .example .board { --tile: 40px; flex-direction: row; margin-bottom: 8px; }

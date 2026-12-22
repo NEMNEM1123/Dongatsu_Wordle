@@ -55,14 +55,19 @@ export interface MeResponse {
   stats: Record<Mode, ModeStats>;
 }
 
-export type LeaderboardSort = "attempts" | "time" | "wins" | "rate";
+export type LeaderboardSort = "attempts" | "time" | "wins" | "rate" | "played";
+
+/** 매일의 단어 순위를 세는 기간. today는 한국 시간으로 오늘 끝낸 판. */
+export type LeaderboardPeriod = "all" | "today";
 
 export interface LeaderboardRow {
   rank: number;
   nickname: string;
   me: boolean;
-  attempts?: number;
-  elapsedMs?: number;
+  /** 매일의 단어에서는 맞힌 판 중 최소 시도 횟수. 맞힌 판이 없으면 null. */
+  attempts?: number | null;
+  /** 매일의 단어에서는 맞힌 판 중 최단 시간. 맞힌 판이 없으면 null. */
+  elapsedMs?: number | null;
   wins?: number;
   rate?: number;
   played?: number;
