@@ -44,7 +44,7 @@ export async function homeScreen(screen: Screen) {
       return h(
         "a",
         { class: "card mode", href: `#/${mode}` },
-        heading(String(length), MODE_NAMES[mode], `${length}칸 · ${getMaxAttempts(length)}번의 기회`),
+        heading(String(length), MODE_NAMES[mode], `${length}칸 · ${mode === "daily" ? 1 : getMaxAttempts(length)}번의 기회`),
         h("span", { class: action === "결과 보기" ? "state done" : "state" }, text),
         action && h("span", { class: action === "결과 보기" ? "btn" : "btn primary" }, action),
       );
