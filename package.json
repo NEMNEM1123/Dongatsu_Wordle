@@ -1,0 +1,28 @@
+{
+  "name": "dongatsu-wordle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "wrangler types && tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "db:migrate": "wrangler d1 migrations apply dongatsu-wordle --local",
+    "seed:local": "node scripts/build-schedule.ts --local --words data/dev-words.txt --answers data/dev-words.txt --days 5",
+    "words:build": "node scripts/build-words.ts",
+    "words:upload": "node scripts/build-schedule.ts --remote"
+  },
+  "dependencies": {
+    "hono": "^5.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.3",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

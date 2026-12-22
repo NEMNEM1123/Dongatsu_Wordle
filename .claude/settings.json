@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "deny": ["Bash(git push:*)", "Bash(git config:*)", "PowerShell(git push:*)", "PowerShell(git config:*)"],
+    "ask": ["Bash(git commit:*)", "PowerShell(git commit:*)"]
+  }
+}
