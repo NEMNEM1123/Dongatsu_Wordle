@@ -3,6 +3,7 @@ import { MODE_NAMES, type Mode } from "../../shared/constants.ts";
 import { api } from "../api.ts";
 import type { Screen } from "../app.ts";
 import { h, percent } from "../dom.ts";
+import { lpPanel } from "../lp.ts";
 
 function modeCard(mode: Mode, stats: ModeStats) {
   const entries = Object.entries(stats.distribution);
@@ -31,6 +32,7 @@ export async function statsScreen(screen: Screen) {
   if (!screen.alive()) return;
   screen.main.append(
     h("h1", {}, `${me.nickname}의 통계`),
+    h("section", { class: "card" }, h("strong", {}, "티어"), lpPanel(me.lp), h("p", { class: "notice" }, `누적 ${me.lp} LP`)),
     ...(["daily", "challenge", "endless"] as const).map((mode) => modeCard(mode, me.stats[mode])),
   );
 }

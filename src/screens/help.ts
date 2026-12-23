@@ -1,3 +1,4 @@
+import { TIERS } from "../../shared/rank.ts";
 import type { Screen } from "../app.ts";
 import { createBoard } from "../board.ts";
 import { h } from "../dom.ts";
@@ -30,6 +31,12 @@ export function helpScreen({ main }: Screen) {
       "모드",
       p("오늘의 단어(5칸)와 오늘의 챌린지(6칸)는 하루 한 판이고, 한국 시간 0시에 바뀌어요."),
       p("매일의 단어는 5~8칸 중에서 골라 몇 판이든 할 수 있어요. 진행 중에 새 판을 시작하면 그 판은 실패가 돼요."),
+    ),
+    section(
+      "티어와 LP",
+      p("단어를 맞히면 LP(Letter Point)를 받아요. 적은 시도로, 빨리 맞힐수록 많이 받아요."),
+      p("기본 LP는 오늘의 챌린지 100, 오늘의 단어 70, 매일의 단어 30이고, 시도와 시간 보너스가 각각 절반까지 붙어요. 시간 보너스는 10분이 지나면 없어요."),
+      p(`${TIERS.map((tier) => tier.name).join(" → ")} 순서이고, 티어마다 IV → III → II → I 네 단계예요. LP는 줄지 않아요.`),
     ),
     section(
       "키보드",

@@ -1,10 +1,12 @@
 import type { EndlessResponse, GameView, GuessResponse, PuzzleResponse } from "../../shared/api.ts";
 import { type Mode, MODE_NAMES, type PuzzleMode } from "../../shared/constants.ts";
+import { rankOf } from "../../shared/rank.ts";
 import { api, RequestError } from "../api.ts";
 import { go, type Screen, showError } from "../app.ts";
 import { createBoard, describeRow, paintKeys } from "../board.ts";
 import { announce, button, formatDuration, h, openDialog, toast } from "../dom.ts";
 import { jamoForKey, KEY_ROWS, typeJamo } from "../input.ts";
+import { lpPanel } from "../lp.ts";
 import { shareText } from "../share.ts";
 import { lengthPicker } from "./lengths.ts";
 
@@ -36,7 +38,8 @@ async function share(play: Play) {
   }
 }
 
-function showResult(screen: Screen, play: Play) {
+/** justWon이면 경험치 막대가 차오른다. 다시 열 때는 지금 상태만 보여준다. */
+function showResult(screen: Screen, play: Play, justWon = false) {
   const { game, puzzle, mode } = play;
   const countdown = h("p", { class: "countdown" });
   if (mode === "endless") localStorage.setItem("endlessLength", String(game.length));
@@ -57,6 +60,7 @@ function showResult(screen: Screen, play: Play) {
       h("div", {}, h("dt", {}, "시도"), h("dd", {}, `${game.attempts}/${game.maxAttempts}`)),
       h("div", {}, h("dt", {}, "걸린 시간"), h("dd", {}, formatDuration(game.elapsedMs ?? 0))),
     ),
+    game.lp && lpPanel(game.lp.total, game.lp.gained, justWon),
     puzzle ? countdown : button("다음 단어", () => void nextWord(), { class: "btn primary" }),
     button("공유", () => void share(play), { class: puzzle ? "btn primary" : "btn" }),
     h("a", { class: "btn", href: "#/rank/" + mode }, "순위 보기"),
@@ -120,15 +124,20 @@ function playScreen(screen: Screen, play: Play) {
       await board.reveal(turn, row);
       Object.assign(game, {
         attempts: response.attempts, status: response.status, answer: response.answer, elapsedMs: response.elapsedMs,
+        lp: response.lp,
       });
       game.guesses.push(row);
       current = "";
       if (!screen.alive()) return;
       paintKeys(keyboard, game.guesses);
-      announce(describeRow(turn + 1, row) + (game.answer ? `. 정답은 ${game.answer}` : ""));
+      announce(
+        describeRow(turn + 1, row) +
+          (game.answer ? `. 정답은 ${game.answer}` : "") +
+          (game.lp ? `. ${game.lp.gained} LP를 받았어요. ${rankOf(game.lp.total).label}` : ""),
+      );
       if (game.status !== "playing") {
         finish();
-        showResult(screen, play);
+        showResult(screen, play, game.status === "won");
       }
       busy = false;
     } catch (error) {

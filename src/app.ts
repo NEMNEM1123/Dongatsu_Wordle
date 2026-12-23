@@ -1,6 +1,7 @@
 import { GAME_TITLE } from "../shared/constants.ts";
 import { api, RequestError } from "./api.ts";
 import { button, h, icon, openDialog, toast } from "./dom.ts";
+import { themeButton } from "./theme.ts";
 
 /** 화면을 새로 그릴 때마다 바뀐다. 늦게 온 응답과 타이머를 버리는 데 쓴다. */
 export interface Screen {
@@ -65,13 +66,18 @@ export function header(loggedIn: boolean, home: boolean) {
     home || !loggedIn
       ? h("a", { class: "title", href: "#/" }, GAME_TITLE)
       : h("a", { class: "back", href: "#/" }, "← 처음으로"),
-    loggedIn && h(
+    h(
       "nav",
       {},
-      h("a", { href: "#/rank" }, icon(ICONS.rank), "순위"),
-      h("a", { href: "#/stats" }, icon(ICONS.stats), "통계"),
-      h("a", { href: "#/help" }, icon(ICONS.help), "방법"),
-      h("button", { type: "button", onclick: openSettings }, icon(ICONS.settings), "설정"),
+      themeButton(),
+      ...(loggedIn
+        ? [
+            h("a", { href: "#/rank" }, icon(ICONS.rank), "순위"),
+            h("a", { href: "#/stats" }, icon(ICONS.stats), "통계"),
+            h("a", { href: "#/help" }, icon(ICONS.help), "방법"),
+            h("button", { type: "button", onclick: openSettings }, icon(ICONS.settings), "설정"),
+          ]
+        : []),
     ),
   );
 }

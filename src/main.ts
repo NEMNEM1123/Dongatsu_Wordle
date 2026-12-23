@@ -9,6 +9,7 @@ import { helpScreen } from "./screens/help.ts";
 import { homeScreen } from "./screens/home.ts";
 import { rankScreen } from "./screens/rank.ts";
 import { statsScreen } from "./screens/stats.ts";
+import { applyTheme } from "./theme.ts";
 
 const app = document.getElementById("app")!;
 let generation = 0;
@@ -50,6 +51,7 @@ async function render() {
   }
 }
 
+applyTheme();
 applySettings();
 addEventListener("hashchange", () => void render());
 void render();

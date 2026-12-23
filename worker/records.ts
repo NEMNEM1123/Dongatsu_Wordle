@@ -12,6 +12,7 @@ import { kstDate, kstMidnight } from "../shared/date.ts";
 import { requireUser } from "./auth.ts";
 import type { AppEnv } from "./context.ts";
 import { ApiError } from "./errors.ts";
+import { totalLp } from "./game.ts";
 
 const emptyStats = (): ModeStats => ({ played: 0, wins: 0, rate: 0, distribution: {} });
 
@@ -50,7 +51,8 @@ async function ranked(db: D1Database, sql: string, values: (string | number)[], 
   // 상위 N명과 내 순위를 한 번에 가져온다.
   const { results } = await db.prepare(
     `WITH ranked AS (${sql})
-     SELECT * FROM ranked WHERE position <= ${LEADERBOARD_SIZE} OR userId = ? ORDER BY position`,
+     SELECT *, (SELECT COALESCE(SUM(lp), 0) FROM games WHERE games.user_id = ranked.userId) AS lp
+     FROM ranked WHERE position <= ${LEADERBOARD_SIZE} OR userId = ? ORDER BY position`,
   ).bind(...values, userId).all<RankedRow & { position: number }>();
 
   let mine: LeaderboardRow | null = null;
@@ -107,7 +109,11 @@ function endlessBoard(
 
 export const records = new Hono<AppEnv>()
   .get("/me", requireUser, async (c) =>
-    c.json({ nickname: c.var.user.nickname, stats: await myStats(c.env.DB, c.var.user.id) } satisfies MeResponse),
+    c.json({
+      nickname: c.var.user.nickname,
+      lp: await totalLp(c.env.DB, c.var.user.id),
+      stats: await myStats(c.env.DB, c.var.user.id),
+    } satisfies MeResponse),
   )
   .get("/leaderboard", requireUser, async (c) => {
     const mode = c.req.query("mode") ?? "daily";

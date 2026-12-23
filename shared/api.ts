@@ -7,6 +7,12 @@ export interface GuessRow {
   result: string;
 }
 
+/** 맞혀서 받은 LP와 지금까지의 합계 */
+export interface LpGain {
+  gained: number;
+  total: number;
+}
+
 export interface GameView {
   id: number;
   length: number;
@@ -17,6 +23,8 @@ export interface GameView {
   /** 판이 끝난 뒤에만 채운다. */
   answer: string | null;
   elapsedMs: number | null;
+  /** 맞힌 판만 채운다. */
+  lp: LpGain | null;
 }
 
 export interface GuessResponse {
@@ -26,6 +34,7 @@ export interface GuessResponse {
   status: GameStatus;
   answer: string | null;
   elapsedMs: number | null;
+  lp: LpGain | null;
 }
 
 export interface PuzzleResponse {
@@ -52,6 +61,8 @@ export interface ModeStats {
 
 export interface MeResponse {
   nickname: string;
+  /** 누적 LP */
+  lp: number;
   stats: Record<Mode, ModeStats>;
 }
 
@@ -64,6 +75,8 @@ export interface LeaderboardRow {
   rank: number;
   nickname: string;
   me: boolean;
+  /** 누적 LP. 티어를 정한다. */
+  lp: number;
   /** 매일의 단어에서는 맞힌 판 중 최소 시도 횟수. 맞힌 판이 없으면 null. */
   attempts?: number | null;
   /** 매일의 단어에서는 맞힌 판 중 최단 시간. 맞힌 판이 없으면 null. */

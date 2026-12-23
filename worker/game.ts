@@ -1,13 +1,14 @@
-import type { GameStatus, GameView, GuessResponse, GuessRow } from "../shared/api.ts";
-import { getMaxAttempts } from "../shared/constants.ts";
+import type { GameStatus, GameView, GuessResponse, GuessRow, LpGain } from "../shared/api.ts";
+import { getMaxAttempts, type Mode } from "../shared/constants.ts";
 import { isJamoString } from "../shared/jamo.ts";
 import { judge } from "../shared/judge.ts";
+import { lpFor } from "../shared/rank.ts";
 import { ApiError } from "./errors.ts";
 
 export interface GameRow {
   id: number;
   user_id: number;
-  mode: string;
+  mode: Mode;
   puzzle_date: string | null;
   answer_word: string;
   answer_jamo: string;
@@ -16,7 +17,18 @@ export interface GameRow {
   attempts: number;
   started_at: number;
   finished_at: number | null;
+  lp: number;
 }
+
+export async function totalLp(db: D1Database, userId: number): Promise<number> {
+  const row = await db.prepare("SELECT COALESCE(SUM(lp), 0) AS total FROM games WHERE user_id = ?")
+    .bind(userId)
+    .first<{ total: number }>();
+  return row!.total;
+}
+
+const lpGain = async (db: D1Database, userId: number, status: GameStatus, gained: number): Promise<LpGain | null> =>
+  status === "won" ? { gained, total: await totalLp(db, userId) } : null;
 
 /** 진행 중인 판의 정답은 여기서 걸러진다. 판 정보를 응답에 담을 때는 항상 이 함수를 거친다. */
 const reveal = (game: Pick<GameRow, "status" | "answer_word" | "started_at" | "finished_at">) => ({
@@ -36,6 +48,7 @@ export async function toView(db: D1Database, game: GameRow): Promise<GameView> {
     attempts: game.attempts,
     guesses: results,
     ...reveal(game),
+    lp: await lpGain(db, game.user_id, game.status, game.lp),
   };
 }
 
@@ -58,6 +71,7 @@ export async function submitGuess(db: D1Database, game: GameRow, input: unknown,
   const maxAttempts = getMaxAttempts(game.length);
   const status: GameStatus = jamo === game.answer_jamo ? "won" : attempts >= maxAttempts ? "lost" : "playing";
   const finishedAt = status === "playing" ? null : now;
+  const gained = status === "won" ? lpFor(game.mode, game.length, attempts, now - game.started_at) : 0;
 
   // 두 문장 모두 읽었던 시도 횟수를 조건으로 걸어, 동시에 제출돼도 한 번만 반영한다.
   const [, updated] = await db.batch([
@@ -65,10 +79,17 @@ export async function submitGuess(db: D1Database, game: GameRow, input: unknown,
       `INSERT INTO guesses (game_id, turn, jamo, result, created_at)
        SELECT id, ?, ?, ?, ? FROM games WHERE id = ? AND status = 'playing' AND attempts = ?`,
     ).bind(attempts, jamo, result, now, game.id, game.attempts),
-    db.prepare("UPDATE games SET attempts = ?, status = ?, finished_at = ? WHERE id = ? AND status = 'playing' AND attempts = ?")
-      .bind(attempts, status, finishedAt, game.id, game.attempts),
+    db.prepare("UPDATE games SET attempts = ?, status = ?, finished_at = ?, lp = ? WHERE id = ? AND status = 'playing' AND attempts = ?")
+      .bind(attempts, status, finishedAt, gained, game.id, game.attempts),
   ]);
   if (updated!.meta.changes === 0) throw new ApiError("CONFLICT");
 
-  return { result, attempts, maxAttempts, status, ...reveal({ ...game, status, finished_at: finishedAt }) };
+  return {
+    result,
+    attempts,
+    maxAttempts,
+    status,
+    ...reveal({ ...game, status, finished_at: finishedAt }),
+    lp: await lpGain(db, game.user_id, status, gained),
+  };
 }

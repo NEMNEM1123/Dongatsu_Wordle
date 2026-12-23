@@ -3,6 +3,7 @@ import { LENGTHS, MIN_GAMES_FOR_RATE, type Mode, MODE_NAMES } from "../../shared
 import { api } from "../api.ts";
 import { type Screen, showError } from "../app.ts";
 import { button, formatDuration, h, percent } from "../dom.ts";
+import { tierBadge } from "../lp.ts";
 
 const MODES: Mode[] = ["daily", "challenge", "endless"];
 const PERIODS: [LeaderboardPeriod, string][] = [["all", "전체 기간"], ["today", "오늘"]];
@@ -10,14 +11,14 @@ const defaultSort = (mode: Mode): LeaderboardSort => (mode === "endless" ? "wins
 
 type Column = {
   title: string;
-  value: (row: LeaderboardRow) => string;
+  value: (row: LeaderboardRow) => string | Node;
   /** 이 열로 순위를 매길 수 있으면 정렬 값과 방향 */
   sort?: [LeaderboardSort, "ascending" | "descending"];
 };
 
 const COMMON: Column[] = [
   { title: "순위", value: (r) => String(r.rank) },
-  { title: "닉네임", value: (r) => r.nickname },
+  { title: "닉네임", value: (r) => h("div", { class: "player" }, h("span", {}, r.nickname), tierBadge(r.lp)) },
 ];
 const PUZZLE_COLUMNS: Column[] = [
   ...COMMON,
