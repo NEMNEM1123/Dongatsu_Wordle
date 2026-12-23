@@ -59,11 +59,23 @@ export interface ModeStats {
   distribution: Record<string, number>;
 }
 
+/** 한국 날짜 하루 동안 끝낸 판의 기록 */
+export interface DayRecord {
+  date: string;
+  played: number;
+  wins: number;
+  lp: number;
+}
+
 export interface MeResponse {
   nickname: string;
   /** 누적 LP */
   lp: number;
   stats: Record<Mode, ModeStats>;
+  /** 서버 기준 한국 날짜 */
+  today: string;
+  /** 최근 HISTORY_DAYS일 가운데 끝낸 판이 있는 날. 날짜순. */
+  days: DayRecord[];
 }
 
 export type LeaderboardSort = "attempts" | "time" | "wins" | "rate" | "played";

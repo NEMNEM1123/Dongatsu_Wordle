@@ -82,6 +82,28 @@ function showResult(screen: Screen, play: Play, justWon = false) {
   }
 }
 
+/** 손을 뗄 때가 아니라 누르는 순간 입력한다. 키보드와 화면 낭독기는 click으로 들어온다. */
+function pressKey(label: string, act: () => void, props: Record<string, string>) {
+  let pressed = false;
+  return h(
+    "button",
+    {
+      type: "button",
+      ...props,
+      onpointerdown: (event: Event) => {
+        if ((event as PointerEvent).button !== 0) return;
+        pressed = true;
+        act();
+      },
+      onclick: (event: Event) => {
+        if (!pressed || (event as MouseEvent).detail === 0) act();
+        pressed = false;
+      },
+    },
+    label,
+  );
+}
+
 function playScreen(screen: Screen, play: Play) {
   const { mode, game } = play;
   const board = createBoard(game.length, game.maxAttempts);
@@ -121,25 +143,28 @@ function playScreen(screen: Screen, play: Play) {
       );
       if (!screen.alive()) return;
       const row = { jamo, result: response.result };
-      await board.reveal(turn, row);
+      // 뒤집히는 동안에도 다음 줄을 칠 수 있게 상태를 먼저 바꾼다.
+      const revealed = board.reveal(turn, row);
       Object.assign(game, {
         attempts: response.attempts, status: response.status, answer: response.answer, elapsedMs: response.elapsedMs,
         lp: response.lp,
       });
       game.guesses.push(row);
       current = "";
+      busy = false;
+      await revealed;
       if (!screen.alive()) return;
-      paintKeys(keyboard, game.guesses);
+      // 그사이 다음 추측이 끝났어도 이번 줄까지의 색만 칠한다.
+      paintKeys(keyboard, game.guesses.slice(0, turn + 1));
       announce(
         describeRow(turn + 1, row) +
-          (game.answer ? `. 정답은 ${game.answer}` : "") +
-          (game.lp ? `. ${game.lp.gained} LP를 받았어요. ${rankOf(game.lp.total).label}` : ""),
+          (response.answer ? `. 정답은 ${response.answer}` : "") +
+          (response.lp ? `. ${response.lp.gained} LP를 받았어요. ${rankOf(response.lp.total).label}` : ""),
       );
-      if (game.status !== "playing") {
+      if (response.status !== "playing") {
         finish();
-        showResult(screen, play, game.status === "won");
+        showResult(screen, play, response.status === "won");
       }
-      busy = false;
     } catch (error) {
       if (!screen.alive()) return;
       busy = false;
@@ -155,9 +180,9 @@ function playScreen(screen: Screen, play: Play) {
 
   for (const keys of KEY_ROWS) {
     keyboard.append(h("div", { class: "key-row" }, ...keys.map((key) => {
-      if (key === "입력") return button(key, () => void submit(), { class: "key wide enter" });
-      if (key === "지움") return button(key, erase, { class: "key wide" });
-      return button(key, () => type(key), { class: "key", "data-jamo": key });
+      if (key === "입력") return pressKey(key, () => void submit(), { class: "key wide enter" });
+      if (key === "지움") return pressKey(key, erase, { class: "key wide" });
+      return pressKey(key, () => type(key), { class: "key", "data-jamo": key });
     })));
   }
   paintKeys(keyboard, game.guesses);

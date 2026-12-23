@@ -25,3 +25,6 @@ export const MIN_GAMES_FOR_RATE = 10;
 export const LEADERBOARD_SIZE = 50;
 export const RECENT_WORD_EXCLUDE = 50;
 export const SCHEDULE_EXCLUDE_DAYS = 30;
+
+/** 통계 달력에 보여주는 날 수 */
+export const HISTORY_DAYS = 365;

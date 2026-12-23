@@ -59,12 +59,13 @@ export async function submitGuess(db: D1Database, game: GameRow, input: unknown,
   if (jamo.length < game.length) throw new ApiError("INCOMPLETE");
   if (jamo.length > game.length || !isJamoString(jamo)) throw new ApiError("INVALID_REQUEST");
 
-  if (jamo !== game.answer_jamo) {
-    const known = await db.prepare("SELECT 1 FROM words WHERE jamo = ?").bind(jamo).first();
-    if (!known) throw new ApiError("NOT_IN_DICTIONARY");
-  }
-  const used = await db.prepare("SELECT 1 FROM guesses WHERE game_id = ? AND jamo = ?").bind(game.id, jamo).first();
-  if (used) throw new ApiError("DUPLICATE_GUESS");
+  // 사전 확인과 중복 확인을 한 번에 물어 DB 왕복을 줄인다.
+  const check = (await db.prepare(
+    `SELECT EXISTS (SELECT 1 FROM words WHERE jamo = ?1) AS known,
+            EXISTS (SELECT 1 FROM guesses WHERE game_id = ?2 AND jamo = ?1) AS used`,
+  ).bind(jamo, game.id).first<{ known: number; used: number }>())!;
+  if (!check.known && jamo !== game.answer_jamo) throw new ApiError("NOT_IN_DICTIONARY");
+  if (check.used) throw new ApiError("DUPLICATE_GUESS");
 
   const result = judge(game.answer_jamo, jamo);
   const attempts = game.attempts + 1;

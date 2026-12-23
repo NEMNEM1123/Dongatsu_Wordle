@@ -4,8 +4,9 @@ import { h } from "./dom.ts";
 export const MARK_LABELS: Record<string, string> = { G: "자리까지 맞음", Y: "다른 자리에 있음", X: "없음" };
 const CLASSES: Record<string, string> = { G: "correct", Y: "present", X: "absent" };
 const RANK: Record<string, number> = { X: 1, Y: 2, G: 3 };
-const FLIP_STEP = 180;
-const FLIP_TIME = 360;
+// style.css의 .flip 애니메이션 시간과 FLIP_TIME을 맞춘다.
+const FLIP_STEP = 70;
+const FLIP_TIME = 250;
 
 export const describeRow = (turn: number, row: GuessRow) =>
   `${turn}번째 추측: ` + [...row.jamo].map((jamo, i) => `${jamo} ${MARK_LABELS[row.result[i]!]}`).join(", ");

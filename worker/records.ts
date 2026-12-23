@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type {
+  DayRecord,
   LeaderboardPeriod,
   LeaderboardResponse,
   LeaderboardRow,
@@ -7,7 +8,7 @@ import type {
   MeResponse,
   ModeStats,
 } from "../shared/api.ts";
-import { LEADERBOARD_SIZE, LENGTHS, MIN_GAMES_FOR_RATE, type Mode } from "../shared/constants.ts";
+import { HISTORY_DAYS, LEADERBOARD_SIZE, LENGTHS, MIN_GAMES_FOR_RATE, type Mode } from "../shared/constants.ts";
 import { kstDate, kstMidnight } from "../shared/date.ts";
 import { requireUser } from "./auth.ts";
 import type { AppEnv } from "./context.ts";
@@ -33,6 +34,18 @@ async function myStats(db: D1Database, userId: number): Promise<MeResponse["stat
   }
   for (const mode of Object.values(stats)) mode.rate = mode.played ? mode.wins / mode.played : 0;
   return stats;
+}
+
+/** 날짜는 판을 끝낸 시각의 한국 날짜로 나눈다. */
+async function myDays(db: D1Database, userId: number, now: number): Promise<DayRecord[]> {
+  const since = kstMidnight(now) - (HISTORY_DAYS - 1) * 24 * 60 * 60 * 1000;
+  const { results } = await db.prepare(
+    `SELECT date(finished_at / 1000, 'unixepoch', '+9 hours') AS date,
+            COUNT(*) AS played, SUM(status = 'won') AS wins, SUM(lp) AS lp
+     FROM games WHERE user_id = ? AND status != 'playing' AND finished_at >= ?
+     GROUP BY 1 ORDER BY 1`,
+  ).bind(userId, since).all<DayRecord>();
+  return results;
 }
 
 // 정렬 기준은 아래 고정 문자열에서만 고른다.
@@ -113,6 +126,8 @@ export const records = new Hono<AppEnv>()
       nickname: c.var.user.nickname,
       lp: await totalLp(c.env.DB, c.var.user.id),
       stats: await myStats(c.env.DB, c.var.user.id),
+      today: kstDate(c.var.now),
+      days: await myDays(c.env.DB, c.var.user.id, c.var.now),
     } satisfies MeResponse),
   )
   .get("/leaderboard", requireUser, async (c) => {

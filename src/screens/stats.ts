@@ -3,6 +3,7 @@ import { MODE_NAMES, type Mode } from "../../shared/constants.ts";
 import { api } from "../api.ts";
 import type { Screen } from "../app.ts";
 import { h, percent } from "../dom.ts";
+import { activityCard, trendCards } from "../history.ts";
 import { lpPanel } from "../lp.ts";
 
 function modeCard(mode: Mode, stats: ModeStats) {
@@ -33,6 +34,11 @@ export async function statsScreen(screen: Screen) {
   screen.main.append(
     h("h1", {}, `${me.nickname}의 통계`),
     h("section", { class: "card" }, h("strong", {}, "티어"), lpPanel(me.lp), h("p", { class: "notice" }, `누적 ${me.lp} LP`)),
+    activityCard(me.days, me.today),
+    ...trendCards(me.days, me.today),
     ...(["daily", "challenge", "endless"] as const).map((mode) => modeCard(mode, me.stats[mode])),
   );
+  // 달력은 최근 날짜가 보이게 오른쪽 끝에서 시작한다.
+  const calendar = screen.main.querySelector(".heat-scroll")!;
+  calendar.scrollLeft = calendar.scrollWidth;
 }
