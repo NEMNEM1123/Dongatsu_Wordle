@@ -12,7 +12,7 @@ const isDark = () => (localStorage.getItem(THEME) ?? (system.matches ? "dark" : 
 export function applyTheme() {
   const dark = isDark();
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#ffffff");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f1424" : "#f4f4f4");
 }
 
 system.addEventListener("change", applyTheme);
