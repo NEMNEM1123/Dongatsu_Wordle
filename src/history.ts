@@ -63,11 +63,11 @@ function chart(
   ticks: string[],
   rest: string,
   column: (day: DayRecord) => [string, HTMLElement | null],
-  line?: SVGElement,
+  line: SVGElement,
 ) {
   const readout = h("p", { class: "readout" }, rest);
   const plot = h("div", { class: "plot" });
-  if (line) plot.append(line);
+  plot.append(line);
   for (const day of days) {
     const [text, mark] = column(day);
     const slot = h("button", { type: "button", class: "column", tabindex: day.played ? 0 : -1 }, mark);
@@ -88,11 +88,11 @@ function chart(
   );
 }
 
-/** 날짜 사이를 잇는 선. 끝낸 판이 없는 날에서는 끊는다. */
-function rateLine(days: DayRecord[]) {
+/** 날짜 사이를 잇는 선. 값은 0~1이고, null인 날에서는 끊는다. */
+function trendLine(values: (number | null)[]) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", `0 0 ${days.length} 1`);
+  svg.setAttribute("viewBox", `0 0 ${values.length} 1`);
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("aria-hidden", "true");
   let points: string[] = [];
@@ -104,9 +104,9 @@ function rateLine(days: DayRecord[]) {
     }
     points = [];
   };
-  days.forEach((day, i) => {
-    if (day.played) points.push(`${i + 0.5},${1 - day.wins / day.played}`);
-    else flush();
+  values.forEach((value, i) => {
+    if (value === null) flush();
+    else points.push(`${i + 0.5},${1 - value}`);
   });
   flush();
   return svg;
@@ -119,20 +119,22 @@ export function trendCards(records: DayRecord[], today: string) {
   // 세로축 끝은 가장 많이 받은 날을 100 단위로 올린 값이다.
   const top = Math.max(100, Math.ceil(Math.max(...days.map((day) => day.lp)) / 100) * 100);
 
+  const dot = (ratio: number) => h("span", { class: "dot", style: `--h:${ratio * 100}%` });
+
   return [
     chart(`LP 상승폭 (최근 ${TREND_DAYS}일)`, days, [String(top), String(top / 2), "0"], `합계 +${lp} LP`, (day) => [
       `+${day.lp} LP`,
-      day.lp ? h("span", { class: "gain", style: `--h:${(day.lp / top) * 100}%` }) : null,
-    ]),
+      day.lp ? dot(day.lp / top) : null,
+    ], trendLine(days.map((day) => day.lp / top))),
     chart(
       `정답률 (최근 ${TREND_DAYS}일)`,
       days,
       ["100%", "50%", "0%"],
       played ? `평균 ${percent(wins / played)} (${wins}/${played}판)` : "끝낸 판이 없어요",
       (day) => day.played
-        ? [`${percent(day.wins / day.played)} (${day.wins}/${day.played}판)`, h("span", { class: "dot", style: `--h:${(day.wins / day.played) * 100}%` })]
+        ? [`${percent(day.wins / day.played)} (${day.wins}/${day.played}판)`, dot(day.wins / day.played)]
         : ["끝낸 판 없음", null],
-      rateLine(days),
+      trendLine(days.map((day) => (day.played ? day.wins / day.played : null))),
     ),
   ];
 }
